@@ -39,7 +39,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.json --noEmit",
+    "test": "npx -y -p typescript@7.0.2 tsc -p tsconfig.json && node --test tests/koinu.test.mjs",
     "prepack": "bash ../../scripts/prepare-expo-package.sh"
   },
   "keywords": [

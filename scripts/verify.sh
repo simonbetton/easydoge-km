@@ -16,7 +16,7 @@ cargo build --workspace --locked
 cargo doc --workspace --no-deps --locked
 ./scripts/generate-bindings.sh --check
 (cd bindings/swift && swift test)
-npx -y -p typescript@7.0.2 tsc -p bindings/expo/tsconfig.json --noEmit
+npm --prefix bindings/expo test
 
 bash scripts/check-native-build-pins.sh
 
