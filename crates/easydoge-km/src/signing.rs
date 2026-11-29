@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use crate::encoding::hash160_bytes;
 use crate::keys::WifKey;
-use crate::multisig::MAX_P2SH_REDEEM_SCRIPT_BYTES;
+use crate::multisig::{MAX_P2SH_MULTISIG_COSIGNERS, MAX_P2SH_REDEEM_SCRIPT_BYTES};
 use crate::{limits, Error, Network, Result};
 
 const SIGHASH_ALL: u32 = 0x01;
@@ -717,6 +717,12 @@ fn verify_signatures(
 /// Resource limits from `crate::limits` for one envelope. Runs before any
 /// script parsing, signature hashing, or signature verification.
 fn enforce_envelope_limits(envelope: &SigningEnvelope, tx: &Transaction) -> Result<()> {
+    limits::check_count(
+        format_args!("signing envelope"),
+        envelope.inputs.len(),
+        "input descriptors",
+        tx.input.len(),
+    )?;
     let max_signatures = tx
         .input
         .len()
@@ -728,7 +734,23 @@ fn enforce_envelope_limits(envelope: &SigningEnvelope, tx: &Transaction) -> Resu
             limits::MAX_ENVELOPE_SIGNATURES_PER_INPUT
         )));
     }
+    for signature in &envelope.signatures {
+        limits::check_hex_len(
+            format_args!("signature public key"),
+            &signature.public_key_hex,
+            UNCOMPRESSED_PUBLIC_KEY_BYTES,
+        )?;
+        limits::check_hex_len(
+            format_args!("signature"),
+            &signature.signature_hex,
+            limits::MAX_ENVELOPE_SIGNATURE_BYTES,
+        )?;
+    }
     for input in &envelope.inputs {
+        check_multisig_key_metadata_limits(
+            format_args!("input {}", input.input_index),
+            &input.multisig_public_keys_hex,
+        )?;
         limits::check_hex_len(
             format_args!("input {} script pubkey", input.input_index),
             &input.script_pubkey_hex,
@@ -786,6 +808,26 @@ pub(crate) fn p2pkh_pubkey_hash(script_pubkey: &[u8]) -> Option<[u8; 20]> {
 pub(crate) struct MultisigMetadata {
     pub(crate) threshold: u8,
     pub(crate) public_keys_hex: Vec<String>,
+}
+
+pub(crate) fn check_multisig_key_metadata_limits(
+    owner: std::fmt::Arguments<'_>,
+    keys: &[String],
+) -> Result<()> {
+    limits::check_count(
+        owner,
+        keys.len(),
+        "multisig public keys",
+        MAX_P2SH_MULTISIG_COSIGNERS,
+    )?;
+    for key in keys {
+        limits::check_hex_len(
+            format_args!("{owner} multisig public key"),
+            key,
+            COMPRESSED_PUBLIC_KEY_BYTES,
+        )?;
+    }
+    Ok(())
 }
 
 /// Parses the redeem script and checks any caller-declared threshold and

@@ -246,12 +246,12 @@ finalize that input.
 
 ## Limits
 
-The Rust core bounds the size of everything it accepts at a public boundary,
-so Swift, Kotlin, Expo, the CLI, and direct Rust callers inherit the same
-limits. Each limit is checked before any parsing, hashing, key derivation, or
-signature verification, and input over a limit fails with an error that ends
-in `which exceeds the limit of <limit>`. Rust callers can read the numbers
-from `easydoge_km::limits`; they are not exported through UniFFI.
+The Rust core checks these request limits for Swift, Kotlin, Expo, the CLI,
+and direct Rust callers. The unsigned transaction length is checked before
+decoding. Envelope descriptor and signature counts use the decoded
+transaction input count, and nested field lengths are checked before those
+fields are parsed or copied. The named constants are available to Rust
+callers in `easydoge_km::limits`.
 
 | Limit | Value | Applies to | Basis |
 | --- | --- | --- | --- |
@@ -260,6 +260,11 @@ from `easydoge_km::limits`; they are not exported through UniFFI.
 | `MAX_REQUEST_UTXOS` | 10,000 | `utxos` in a compose request | SDK policy |
 | `MAX_REQUEST_OUTPUTS` | 3,200 | `outputs` in a compose request | SDK policy |
 | `MAX_SIGNERS_PER_UTXO` | 16 | `signers` on one UTXO | SDK policy |
+| Envelope descriptors | Transaction input count | `inputs` in a Signing Envelope | At most one descriptor per transaction input |
+| Signature public key | 65 bytes | `public_key_hex` in every Signing Envelope signature, including partial envelopes | Largest supported SEC1 encoding |
+| `MAX_ENVELOPE_SIGNATURE_BYTES` | 73 bytes | `signature_hex` in every Signing Envelope signature, including partial envelopes | DER ECDSA encoding plus one sighash byte |
+| Multisig key metadata | 15 keys of at most 33 bytes each | `multisig_public_keys_hex` on UTXOs and envelope inputs | The P2SH redeem script push limit and compressed public keys |
+| OP_RETURN payload | 80 bytes | `op_return_data_hex` on OP_RETURN outputs | Standard data carrier payload |
 | `MAX_ENVELOPE_SIGNATURES_PER_INPUT` | 16 × transaction inputs | `signatures` in a Signing Envelope, counted across the whole envelope | SDK policy |
 | `MAX_ENVELOPES_PER_COMBINE` | 64 | Envelopes passed to one `combine_signing_envelopes` call | SDK policy |
 | `MAX_BASE58CHECK_CHARS` | 112 characters | Every address, WIF, and extended key | Longest extended-key encoding |

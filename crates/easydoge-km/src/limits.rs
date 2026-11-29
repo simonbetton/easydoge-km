@@ -2,9 +2,8 @@
 //!
 //! Every limit is an inclusive maximum: a value equal to the constant is
 //! accepted and the first value above it is rejected. The checks run before
-//! any parsing, hashing, key derivation, or signature verification, so an
-//! oversized Compose-and-Sign request or Signing Envelope costs a length
-//! comparison and nothing else. Limits marked "SDK policy" are choices made by
+//! processing the affected fields. Envelope limits based on transaction
+//! inputs use the already size-checked transaction. Limits marked "SDK policy" are choices made by
 //! this SDK; the others restate Dogecoin Core 1.14 or encoding rules.
 
 use std::fmt;
@@ -47,6 +46,9 @@ pub const MAX_SIGNERS_PER_UTXO: usize = 16;
 /// SDK policy, same reasoning as [`MAX_SIGNERS_PER_UTXO`]. Every signature
 /// costs one signature hash and one ECDSA verification.
 pub const MAX_ENVELOPE_SIGNATURES_PER_INPUT: usize = 16;
+
+/// Largest DER-encoded ECDSA signature (72 bytes) followed by its sighash byte.
+pub const MAX_ENVELOPE_SIGNATURE_BYTES: usize = 73;
 
 /// Most Signing Envelopes accepted by one `combine_signing_envelopes` call.
 /// SDK policy: four times the largest cosigner set. Combine in batches to

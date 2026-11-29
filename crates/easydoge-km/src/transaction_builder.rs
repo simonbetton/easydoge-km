@@ -16,17 +16,16 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 use crate::encoding::{base58check_decode, hash160_bytes, wif};
 use crate::keys::{decode_xpriv, derive_path_from_xpriv, WifKey, Xpriv};
 use crate::signing::{
-    finalize_signing_envelope, multisig_metadata, p2pkh_pubkey_hash, parse_multisig_redeem_script,
-    sign_described_input, validate_sighash_type, validated_sighash_flag, MultisigMetadata,
-    SigningEnvelope, SigningEnvelopeInput, SigningEnvelopeSignature, SigningInputKind,
-    UNCOMPRESSED_MULTISIG_UNSUPPORTED,
+    check_multisig_key_metadata_limits, finalize_signing_envelope, multisig_metadata,
+    p2pkh_pubkey_hash, parse_multisig_redeem_script, sign_described_input, validate_sighash_type,
+    validated_sighash_flag, MultisigMetadata, SigningEnvelope, SigningEnvelopeInput,
+    SigningEnvelopeSignature, SigningInputKind, UNCOMPRESSED_MULTISIG_UNSUPPORTED,
 };
 use crate::{limits, Error, Network, Result};
 
 const DEFAULT_SEQUENCE: u32 = 0xffff_ffff;
 const DEFAULT_SIGHASH_ALL: u32 = 1;
 const OP_RETURN_STANDARD_DATA_LIMIT_BYTES: usize = 80;
-const MAX_SIGNATURE_PUSH_BYTES: usize = 73;
 const COMPRESSED_PUBLIC_KEY_BYTES: usize = 33;
 const UNCOMPRESSED_PUBLIC_KEY_BYTES: usize = 65;
 
@@ -401,6 +400,10 @@ fn enforce_request_limits(request: &ComposeTransactionRequest) -> Result<()> {
         limits::MAX_REQUEST_OUTPUTS,
     )?;
     for (index, utxo) in request.utxos.iter().enumerate() {
+        check_multisig_key_metadata_limits(
+            format_args!("UTXO at index {index}"),
+            &utxo.multisig_public_keys_hex,
+        )?;
         limits::check_count(
             format_args!("UTXO at index {index}"),
             utxo.signers.len(),
@@ -959,7 +962,9 @@ fn serialized_output_size(script_pubkey: &ScriptBuf) -> usize {
 fn estimated_input_size(network: Network, utxo: &SpendableUtxo) -> Result<usize> {
     let script_sig_len = match utxo.kind {
         SigningInputKind::P2pkh => {
-            1 + MAX_SIGNATURE_PUSH_BYTES + 1 + p2pkh_public_key_push_bytes(network, utxo)
+            1 + limits::MAX_ENVELOPE_SIGNATURE_BYTES
+                + 1
+                + p2pkh_public_key_push_bytes(network, utxo)
         }
         SigningInputKind::P2shMultisig => {
             let threshold = usize::from(redeem_script_multisig(utxo)?.threshold);
@@ -970,7 +975,7 @@ fn estimated_input_size(network: Network, utxo: &SpendableUtxo) -> Result<usize>
                     )
                 })?)?
                 .len();
-            1 + threshold * (1 + MAX_SIGNATURE_PUSH_BYTES)
+            1 + threshold * (1 + limits::MAX_ENVELOPE_SIGNATURE_BYTES)
                 + script_push_prefix_len(redeem_script_len)
                 + redeem_script_len
         }
@@ -1075,13 +1080,13 @@ fn script_pubkey_from_address(network: Network, address: &str) -> Result<ScriptB
 }
 
 fn op_return_script(data_hex: &str) -> Result<ScriptBuf> {
+    limits::check_hex_len(
+        format_args!("OP_RETURN data"),
+        data_hex,
+        OP_RETURN_STANDARD_DATA_LIMIT_BYTES,
+    )?;
     let data = hex::decode(data_hex)
         .map_err(|err| Error::Serialization(format!("invalid OP_RETURN data hex: {err}")))?;
-    if data.len() > OP_RETURN_STANDARD_DATA_LIMIT_BYTES {
-        return Err(Error::InvalidTransaction(format!(
-            "OP_RETURN data exceeds {OP_RETURN_STANDARD_DATA_LIMIT_BYTES} bytes"
-        )));
-    }
     Ok(Builder::new()
         .push_opcode(OP_RETURN)
         .push_slice(push_bytes(data)?)
