@@ -9,6 +9,8 @@ These packages are façades over the Rust `easydoge-km` core crate.
 
 Swift, Kotlin, and Expo expose the operations listed in the [API guide](../docs/API.md), including message signing, P2PKH transaction signing, signing envelopes, multisig descriptors, and transaction composition. The Expo bridge is handwritten; platform storage is implemented in Swift/Kotlin, not Rust.
 
+Standalone Android apps receive JNA's Android AAR through their Gradle project dependency. JVM tests use the desktop JNA JAR. Run `./scripts/verify-android-consumer.sh` after building the Android Rust libraries. The fixture assembles a standalone arm64 APK and checks it contains both `libeasydoge_km_ffi.so` and `libjnidispatch.so`.
+
 Regenerate UniFFI sources with:
 
 ```sh
@@ -22,10 +24,8 @@ Scratch output is written to `bindings/generated/`. The package surfaces under `
 ## Integration status
 
 - The Swift package links `easydoge_km_ffi` using the workspace's `target/debug` path. Build the host library before local tests. An iOS app needs a library built for its device/simulator target and appropriate linking; the XCFramework helper does not automatically install a SwiftPM binary target.
-- The Kotlin library targets Android API 24+ and compiles against SDK 36. `scripts/build-android-native-libs.sh` writes ARMv7, ARM64, x86, and x86_64 libraries into its `src/main/jniLibs` directory. Standalone Android apps receive JNA's Android AAR through the Gradle project dependency. JVM tests use the desktop JNA JAR and host Rust library. It depends on `androidx.biometric:biometric:1.1.0` for `BiometricPromptWalletAuthenticator`, so consuming builds must have AndroidX enabled and host the prompt in a `FragmentActivity`.
+- The Kotlin library targets Android API 24+ and compiles against SDK 36. `scripts/build-android-native-libs.sh` writes ARMv7, ARM64, x86, and x86_64 libraries into its `src/main/jniLibs` directory. JVM tests use the host Rust library. It depends on `androidx.biometric:biometric:1.1.0` for `BiometricPromptWalletAuthenticator`, so consuming builds must have AndroidX enabled and host the prompt in a `FragmentActivity`.
 - Expo requires a custom native build (a development build or EAS build); Expo Go is unsupported. `scripts/pack-expo-package.sh` produces a self-contained npm tarball: at pack time the compiled JavaScript, the Swift and Kotlin wrappers, the generated UniFFI sources, the XCFramework, and `jniLibs` for four Android ABIs are vendored into git-ignored directories under `bindings/expo` (`build/`, `ios/vendor/`, `android/vendor/`). iOS autolinks three pods from the package, `EasyDogeKMFFI` (Swift module `easydoge_km_ffi`), `EasyDogeKM`, and `EasyDogeKMExpo`, and needs an iOS 16.4 deployment target. Android builds one Gradle project that compiles the vendored Kotlin sources and links JNA and `androidx.biometric`. Hosts need Expo SDK 53 or newer. `scripts/verify-expo-native.sh` builds the packed module inside a minimal Expo SDK 57 host app (`tools/expo-fixture`) for iOS and Android; older SDKs in the supported range are not built by this repository's checks.
 - The workspace suite checks Swift/Kotlin wrappers and numeric wire codecs, plus Expo TypeScript. It does not compile the Expo native modules; `scripts/verify-expo-native.sh` and the `Expo Native` CI workflow compile and link them in a host app. Nothing runs an Expo app or tests Keychain/Keystore flows on devices.
-
-Run `./scripts/verify-android-consumer.sh` after building the Android Rust libraries. The fixture assembles a standalone arm64 APK and checks it contains both `libeasydoge_km_ffi.so` and `libjnidispatch.so`.
 
 See the [storage boundaries](../docs/SECURITY_MODEL.md#storage-boundaries) before relying on stored-wallet handles. Kotlin apps use the persistent Android repository; `inMemory()` does not survive process death.
