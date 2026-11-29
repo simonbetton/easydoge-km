@@ -88,6 +88,54 @@ fn xpub_rejects_hardened_watch_only_derivation() {
 }
 
 #[test]
+fn extended_key_import_rejects_nonzero_master_parent_metadata() {
+    let master = bitcoin::bip32::Xpriv::new_master(bitcoin::NetworkKind::Main, &[1; 32])
+        .expect("synthetic master key");
+    let public = bitcoin::bip32::Xpub::from_priv(&bitcoin::secp256k1::Secp256k1::new(), &master);
+    for invalid_field in [5, 12] {
+        let mut private_payload = master.encode();
+        let mut public_payload = public.encode();
+        private_payload[invalid_field] = 1;
+        public_payload[invalid_field] = 1;
+        let private = easydoge_km::Xpriv {
+            network: Network::Mainnet,
+            encoded: bs58::encode(private_payload).with_check().into_string(),
+        };
+        let public = easydoge_km::Xpub {
+            network: Network::Mainnet,
+            encoded: bs58::encode(public_payload).with_check().into_string(),
+        };
+        assert!(matches!(
+            inspect_xpriv(&private),
+            Err(easydoge_km::Error::InvalidKey(message))
+                if message == "master extended key must have zero parent fingerprint and child number"
+        ));
+        assert!(matches!(
+            easydoge_km::inspect_xpub(&public),
+            Err(easydoge_km::Error::InvalidKey(message))
+                if message == "master extended key must have zero parent fingerprint and child number"
+        ));
+    }
+}
+
+#[test]
+fn extended_private_key_import_requires_the_zero_key_marker() {
+    let master = bitcoin::bip32::Xpriv::new_master(bitcoin::NetworkKind::Main, &[1; 32])
+        .expect("synthetic master key");
+    let mut payload = master.encode();
+    payload[45] = 1;
+    let private = easydoge_km::Xpriv {
+        network: Network::Mainnet,
+        encoded: bs58::encode(payload).with_check().into_string(),
+    };
+    assert!(matches!(
+        inspect_xpriv(&private),
+        Err(easydoge_km::Error::InvalidKey(message))
+            if message == "extended private key payload must use the zero key marker"
+    ));
+}
+
+#[test]
 fn xpriv_inspection_does_not_expose_private_key_material() {
     let account =
         account_xpriv_from_mnemonic(PHRASE, None, Language::English, Network::Mainnet, 0).unwrap();

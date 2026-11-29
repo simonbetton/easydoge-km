@@ -492,6 +492,12 @@ impl Drop for ErasingXpriv {
 
 pub(crate) fn decode_xpriv(network: Network, encoded: &str) -> Result<ErasingXpriv> {
     let mut data = decode_extended_key_bytes(encoded)?;
+    // BIP32 serializes private key data as a zero marker followed by the scalar.
+    if data[45] != 0 {
+        return Err(Error::InvalidKey(
+            "extended private key payload must use the zero key marker".to_owned(),
+        ));
+    }
     let prefixes = network.prefixes();
     if data[0..4] == prefixes.xpriv {
         data[0..4].copy_from_slice(match network {
@@ -545,6 +551,12 @@ fn decode_extended_key_bytes(encoded: &str) -> Result<Zeroizing<Vec<u8>>> {
             "extended key payload must be 78 bytes, got {}",
             data.len()
         )));
+    }
+    // The parent fingerprint and child number are both zero for a master key.
+    if data[4] == 0 && data[5..13] != [0; 8] {
+        return Err(Error::InvalidKey(
+            "master extended key must have zero parent fingerprint and child number".to_owned(),
+        ));
     }
     Ok(data)
 }
