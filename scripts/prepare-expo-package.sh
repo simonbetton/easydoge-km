@@ -132,13 +132,13 @@ for abi in "${ANDROID_ABIS[@]}"; do
 done
 
 # The vendored Kotlin facade compiles inside the Expo module's Gradle project,
-# so every runtime dependency the facade declares must be declared there too
-# (the JNA line carries an extra "@aar" suffix, which still matches).
+# so every runtime dependency the facade declares must be declared there too,
+# including any explicit artifact selector such as JNA's @aar.
 FACADE_GRADLE="$ROOT/bindings/kotlin/easydoge-km/build.gradle.kts"
 EXPO_GRADLE="$EXPO_DIR/android/build.gradle"
-facade_dependencies="$(sed -E -n 's/^[[:space:]]*(implementation|api)\("([^"]+)"\).*/\2/p' "$FACADE_GRADLE")"
+facade_dependencies="$(sed -E -n 's/^[[:space:]]*(implementation|api|runtimeOnly)\("([^"]+)"\).*/\2/p' "$FACADE_GRADLE")"
 [[ -n "$facade_dependencies" ]] ||
-  fail "found no implementation(\"...\") dependency in bindings/kotlin/easydoge-km/build.gradle.kts; the parity check needs updating."
+  fail "found no declared runtime dependency in bindings/kotlin/easydoge-km/build.gradle.kts; the parity check needs updating."
 while IFS= read -r coordinate; do
   grep -Fq "$coordinate" "$EXPO_GRADLE" ||
     fail "dependency drift: the Kotlin facade declares '$coordinate' but bindings/expo/android/build.gradle does not."
