@@ -1,6 +1,8 @@
 package io.easydoge.km
 
 import android.os.Build
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class StoredWalletRecord(
     val handle: StoredWalletHandle,
@@ -30,6 +32,7 @@ class AndroidKeystoreWalletSecretStore internal constructor(
         mnemonic: String,
         protection: StoredWalletProtection,
     ): StoredWalletHandle {
+        coroutineContext.ensureActive()
         // Both checks fail closed before any key is created.
         val policy = WalletProtectionPolicy.keyAuthPolicy(protection, sdkInt)
         val prompt = WalletProtectionPolicy.requireAuthenticator(protection, authenticator)
@@ -41,12 +44,18 @@ class AndroidKeystoreWalletSecretStore internal constructor(
             if (prompt != null) {
                 cipher = prompt.authorize(cipher, protection)
             }
+            coroutineContext.ensureActive()
             val ciphertext = cipher.doFinal(mnemonic.encodeToByteArray())
             val record = StoredWalletRecord(StoredWalletHandle(id), ciphertext, cipher.iv, protectionLevel, protection)
+            coroutineContext.ensureActive()
             repository.save(record)
             return record.handle
         } catch (error: Exception) {
-            vault.deleteKey(alias)
+            try {
+                vault.deleteKey(alias)
+            } catch (cleanupError: Exception) {
+                if (cleanupError !== error) error.addSuppressed(cleanupError)
+            }
             throw error
         }
     }
@@ -55,6 +64,7 @@ class AndroidKeystoreWalletSecretStore internal constructor(
         handle: StoredWalletHandle,
         protection: StoredWalletProtection,
     ): String {
+        coroutineContext.ensureActive()
         val record = repository.load(handle.id) ?: error("Stored wallet handle not found")
         val stored = WalletProtectionPolicy.resolveExportProtection(record.protection, protection)
         val prompt = WalletProtectionPolicy.requireAuthenticator(stored, authenticator)
@@ -62,6 +72,7 @@ class AndroidKeystoreWalletSecretStore internal constructor(
         if (prompt != null) {
             cipher = prompt.authorize(cipher, stored)
         }
+        coroutineContext.ensureActive()
         return cipher.doFinal(record.ciphertext).decodeToString()
     }
 
