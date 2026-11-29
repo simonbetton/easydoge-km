@@ -18,7 +18,7 @@ const PHRASE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
 fn vectors() -> Value {
-    serde_json::from_str(include_str!("../../../test-vectors/parity.json")).expect("parity vectors")
+    serde_json::from_str(include_str!("fixtures/parity.json")).expect("parity vectors")
 }
 
 #[test]
