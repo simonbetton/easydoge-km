@@ -185,7 +185,13 @@ assert_ios_products() {
   local archive="$products/EasyDogeKMExpo/libEasyDogeKMExpo.a"
   local app="$products/$APP_NAME.app"
   local binary
+  local face_id_description
   local linked=0
+
+  face_id_description="$(plutil -extract NSFaceIDUsageDescription raw -expect string -o - "$app/Info.plist" 2>/dev/null)" ||
+    fail "$1: the app Info.plist needs a string NSFaceIDUsageDescription."
+  [[ "$face_id_description" =~ [^[:space:]] ]] ||
+    fail "$1: NSFaceIDUsageDescription is empty."
 
   [[ -f "$archive" ]] || fail "$1: libEasyDogeKMExpo.a was not built."
   [[ "$(nm "$archive" 2>/dev/null | count_matches 'EasyDogeKMModule')" -gt 0 ]] ||

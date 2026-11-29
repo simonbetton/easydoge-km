@@ -4,7 +4,10 @@
     "slug": "easydoge-km-expo-fixture",
     "version": "0.0.0",
     "ios": {
-      "bundleIdentifier": "io.easydoge.km.fixture"
+      "bundleIdentifier": "io.easydoge.km.fixture",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to unlock a protected Dogecoin wallet for export."
+      }
     },
     "android": {
       "package": "io.easydoge.km.fixture"

@@ -10,6 +10,8 @@ The API, wire formats, and known limitations are documented in the [API guide](h
 - iOS deployment target 16.4 or newer. Expo SDK 53, 54, and 55 default to 15.1, and autolinking skips pods whose deployment target is higher than the app's; raise it with `expo-build-properties` (`ios.deploymentTarget: "16.4"`).
 - Android `minSdkVersion` 24 or newer.
 
+For Face ID wallet export on iOS, set `expo.ios.infoPlist.NSFaceIDUsageDescription` in the consuming app's Expo config. Use a purpose string that explains why the app unlocks the wallet with Face ID. Rebuild the native app after changing the config. [Apple Keychain authentication guide](https://developer.apple.com/documentation/localauthentication/accessing-keychain-items-with-face-id-or-touch-id)
+
 ## Install
 
 The package is not published to a registry yet. Build a tarball from the [easydoge-km](https://github.com/simonbetton/easydoge-km) workspace and install it:
