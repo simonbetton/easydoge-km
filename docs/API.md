@@ -107,7 +107,7 @@ The request includes:
   - `SmallestFirst`: lowest `previous_output_value_koinu` first.
   - `ManualSelectedInputs`: only UTXOs with `manually_selected: true` are candidates, lowest `previous_output_value_koinu` first; selection still stops as soon as the transaction is funded, so not every manually selected UTXO is necessarily spent.
 - `change`: an address or xpriv derivation source for the change output. It is required when the amount left after the spend outputs and the fee is non-zero and at least `dust_threshold_koinu`.
-- `options`: version, lock time, sequence, and sighash type. Size estimates use serialized bytes, not vbytes or weight. The SDK accepts six sighash values: `0x01` (ALL), `0x02` (NONE), `0x03` (SINGLE) and their `0x80` ANYONECANPAY variants; other values are rejected. `SIGHASH_SINGLE` is rejected for any input index that has no output at the same index.
+- `options`: version, lock time, sequence, and sighash type. A nonzero lock time requires a non-final sequence because a final sequence on every input disables lock-time enforcement. In Expo, a supplied `options` value must be an object. Omitted fields use defaults. Size estimates use serialized bytes, not vbytes or weight. The SDK accepts six sighash values: `0x01` (ALL), `0x02` (NONE), `0x03` (SINGLE) and their `0x80` ANYONECANPAY variants; other values are rejected. `SIGHASH_SINGLE` is rejected for any input index that has no output at the same index.
 
 Each UTXO outpoint (`txid:vout`) may be listed once per request. A request that repeats an outpoint is rejected with `duplicate UTXO outpoint <txid>:<vout>` before Coin Selection runs, even when the repeated entry would not have been selected or is not manually selected. Txid hex is compared case-insensitively.
 
