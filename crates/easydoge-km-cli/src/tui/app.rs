@@ -24,6 +24,7 @@ pub enum Mode {
     Passphrase,
     Jump,
     Help,
+    Reveal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,7 +80,7 @@ pub struct App {
     pub rows: Vec<AddressRow>,
     /// Account xpub for the current source, or why there is none.
     pub context: Result<AccountContext, String>,
-    pub reveal: bool,
+    pub reveal_scroll: u16,
     pub notice: Notice,
     pub input: String,
     pub input_error: Option<String>,
@@ -87,7 +88,7 @@ pub struct App {
     pub pending: Option<SeedPhrase>,
     pub jump: String,
     pub table_state: TableState,
-    /// Address rows visible in the last frame; drives page navigation.
+    /// Rows visible in the last address or recovery view; drives page navigation.
     pub viewport_rows: u16,
     pub should_quit: bool,
 }
@@ -120,7 +121,7 @@ impl App {
             window_start: 0,
             rows: Vec::new(),
             context: Err(String::new()),
-            reveal: false,
+            reveal_scroll: 0,
             notice: Notice::info("Exploring the sample mnemonic. Press ? for keys."),
             input: String::new(),
             input_error: None,
@@ -156,6 +157,7 @@ impl App {
             Mode::Passphrase => self.handle_passphrase_key(key.code, ctrl),
             Mode::Jump => self.handle_jump_key(key.code),
             Mode::Help => self.handle_help_key(key.code),
+            Mode::Reveal => self.handle_reveal_key(key.code),
         }
     }
 
@@ -177,18 +179,18 @@ impl App {
                     .extend(contents.chars().filter(char::is_ascii_digit).take(room));
                 self.input_error = None;
             }
-            Mode::Help => {}
+            Mode::Help | Mode::Reveal => {}
         }
     }
 
     fn handle_explorer_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Char('q') => self.should_quit = true,
-            KeyCode::Esc => self.escape(),
+            KeyCode::Esc => self.notice = Notice::info("Press q to quit or ? for keys."),
             KeyCode::Char('?') => self.mode = Mode::Help,
             KeyCode::Char('/') => self.open_inspector(),
             KeyCode::Char('g') => self.generate(),
-            KeyCode::Char('r') => self.toggle_reveal(),
+            KeyCode::Char('r') => self.open_reveal(),
             KeyCode::Char('t') => self.cycle_network(),
             KeyCode::Char('x') => self.clear_source(),
             KeyCode::Char(':') => self.open_jump(),
@@ -264,12 +266,28 @@ impl App {
         }
     }
 
-    fn escape(&mut self) {
-        if self.reveal {
-            self.reveal = false;
-            self.notice = Notice::info("Secrets hidden.");
-        } else {
-            self.notice = Notice::info("Press q to quit or ? for keys.");
+    fn handle_reveal_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc | KeyCode::Char('r') => {
+                self.mode = Mode::Explorer;
+                self.reveal_scroll = 0;
+                self.notice = Notice::info("Secrets hidden.");
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.reveal_scroll = self.reveal_scroll.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.reveal_scroll = self.reveal_scroll.saturating_add(1);
+            }
+            KeyCode::PageUp => {
+                self.reveal_scroll = self.reveal_scroll.saturating_sub(self.viewport_rows);
+            }
+            KeyCode::PageDown => {
+                self.reveal_scroll = self.reveal_scroll.saturating_add(self.viewport_rows);
+            }
+            KeyCode::Home => self.reveal_scroll = 0,
+            KeyCode::Char('q') => self.should_quit = true,
+            _ => {}
         }
     }
 
@@ -391,13 +409,17 @@ impl App {
         self.notice = Notice::success(format!("Cleared the {label}. Back to the sample mnemonic."));
     }
 
-    fn toggle_reveal(&mut self) {
-        self.reveal = !self.reveal;
-        self.notice = if self.reveal {
-            Notice::warning("Secrets revealed. Press r or Esc to hide them again.")
+    fn open_reveal(&mut self) {
+        if matches!(
+            self.source,
+            Source::Sample | Source::Generated(_) | Source::Pasted(Material::SeedPhrase(_))
+        ) {
+            self.mode = Mode::Reveal;
+            self.reveal_scroll = 0;
+            self.notice = Notice::warning("Secrets revealed. Press r or Esc to hide them.");
         } else {
-            Notice::info("Secrets hidden.")
-        };
+            self.notice = Notice::info("This source has no recovery phrase to reveal.");
+        }
     }
 
     fn cycle_network(&mut self) {
@@ -573,7 +595,7 @@ mod tests {
         assert_eq!(row.receive.address, RECEIVE_0);
         assert_eq!(row.change.path, "m/44'/3'/0'/1/0");
         assert_eq!(row.change.address, CHANGE_0);
-        assert!(!app.reveal);
+        assert_ne!(app.mode, Mode::Reveal);
     }
 
     #[test]
@@ -966,11 +988,11 @@ mod tests {
         let mut app = App::new();
 
         press(&mut app, KeyCode::Char('r'));
-        assert!(app.reveal);
+        assert_eq!(app.mode, Mode::Reveal);
         assert_eq!(app.notice.kind, NoticeKind::Warning);
 
         press(&mut app, KeyCode::Esc);
-        assert!(!app.reveal);
+        assert_ne!(app.mode, Mode::Reveal);
         assert!(!app.should_quit);
         assert_eq!(app.notice.text, "Secrets hidden.");
 
@@ -984,7 +1006,12 @@ mod tests {
 
     #[test]
     fn ctrl_c_quits_from_every_mode() {
-        for open in [KeyCode::Char('/'), KeyCode::Char(':'), KeyCode::Char('?')] {
+        for open in [
+            KeyCode::Char('/'),
+            KeyCode::Char(':'),
+            KeyCode::Char('?'),
+            KeyCode::Char('r'),
+        ] {
             let mut app = App::new();
             press(&mut app, open);
             assert_ne!(app.mode, Mode::Explorer);

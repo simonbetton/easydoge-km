@@ -137,7 +137,7 @@ Seed phrases go through a second prompt for the optional BIP39 passphrase. Leave
 
 Results are redacted by default:
 
-- Seed phrases and passphrases stay hidden until you press `r`, which renders the phrase as a numbered word grid. `Esc` hides them again.
+- Seed phrases and passphrases stay hidden until you press `r`, which opens a dedicated recovery view with a numbered word grid. On short terminals, use Up or Down to scroll, or Page Up and Page Down to move a page. Press `Esc` or `r` to hide the recovery view.
 - Pasted xprivs and WIFs are never shown. Their public side is: the xpub, public key, address, network, depth, child number, and parent fingerprint.
 - Xpubs, addresses, public keys, and payload hashes are not masked, though terminal size may clip the displayed metadata.
 - Address inspection reports every matching Dogecoin network and address kind (`p2pkh` or `p2sh`). Testnet and regtest share the same P2SH prefix.

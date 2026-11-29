@@ -47,12 +47,16 @@ pub fn render(frame: &mut Frame<'_>, app: &mut App) {
     .areas(area);
 
     render_title(frame, title, app);
-    render_body(frame, body, app);
+    if app.mode == Mode::Reveal {
+        render_recovery(frame, body, app);
+    } else {
+        render_body(frame, body, app);
+    }
     render_status(frame, status, app);
     render_hints(frame, hints, app);
 
     match app.mode {
-        Mode::Explorer => {}
+        Mode::Explorer | Mode::Reveal => {}
         Mode::Inspect => render_inspect_popup(frame, area, app),
         Mode::Passphrase => render_passphrase_popup(frame, area, app),
         Mode::Jump => render_jump_popup(frame, area, app),
@@ -74,7 +78,7 @@ fn render_too_small(frame: &mut Frame<'_>, area: Rect) {
 }
 
 fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
-    let reveal = if app.reveal {
+    let reveal = if app.mode == Mode::Reveal {
         Span::styled(" reveal on ", theme::reveal_badge())
     } else {
         Span::styled(" redacted ", theme::badge())
@@ -145,7 +149,7 @@ fn source_lines(app: &App, width: u16, compact: bool) -> Vec<Line<'static>> {
                 compact,
             );
             push_gap(&mut lines, compact);
-            push_seed_lines(&mut lines, &SeedPhrase::sample(), app.reveal, width);
+            push_seed_lines(&mut lines, &SeedPhrase::sample(), width);
             push_gap(&mut lines, compact);
             push_account_lines(&mut lines, app, width);
         }
@@ -157,7 +161,7 @@ fn source_lines(app: &App, width: u16, compact: bool) -> Vec<Line<'static>> {
                 compact,
             );
             push_gap(&mut lines, compact);
-            push_seed_lines(&mut lines, seed, app.reveal, width);
+            push_seed_lines(&mut lines, seed, width);
             push_gap(&mut lines, compact);
             push_account_lines(&mut lines, app, width);
         }
@@ -165,7 +169,7 @@ fn source_lines(app: &App, width: u16, compact: bool) -> Vec<Line<'static>> {
             push_heading(&mut lines, "Pasted seed phrase");
             push_note(&mut lines, "Valid BIP39 checksum.", compact);
             push_gap(&mut lines, compact);
-            push_seed_lines(&mut lines, seed, app.reveal, width);
+            push_seed_lines(&mut lines, seed, width);
             push_gap(&mut lines, compact);
             push_account_lines(&mut lines, app, width);
         }
@@ -262,7 +266,7 @@ fn source_lines(app: &App, width: u16, compact: bool) -> Vec<Line<'static>> {
     lines
 }
 
-fn push_seed_lines(lines: &mut Vec<Line<'static>>, seed: &SeedPhrase, reveal: bool, width: u16) {
+fn push_seed_lines(lines: &mut Vec<Line<'static>>, seed: &SeedPhrase, width: u16) {
     push_field(
         lines,
         "words",
@@ -270,40 +274,89 @@ fn push_seed_lines(lines: &mut Vec<Line<'static>>, seed: &SeedPhrase, reveal: bo
         theme::value(),
         width,
     );
-    let (passphrase, style) = match (&seed.passphrase, reveal) {
-        (None, _) => ("none".to_owned(), theme::muted()),
-        (Some(_), false) => (REDACTED.to_owned(), theme::redacted()),
-        (Some(passphrase), true) => (passphrase.clone(), theme::secret()),
-    };
-    push_field(lines, "passphrase", &passphrase, style, width);
-    if reveal {
-        lines.push(Line::from(Span::styled(
-            format!("{:<LABEL_WIDTH$}", "phrase"),
-            theme::muted(),
-        )));
-        push_phrase_grid(lines, &seed.words(), width);
+    let (passphrase, style) = if seed.passphrase.is_some() {
+        (REDACTED, theme::redacted())
     } else {
-        push_field(
-            lines,
-            "phrase",
-            "[redacted] press r",
-            theme::redacted(),
-            width,
-        );
-    }
+        ("none", theme::muted())
+    };
+    push_field(lines, "passphrase", passphrase, style, width);
+    push_field(
+        lines,
+        "phrase",
+        "[redacted] press r",
+        theme::redacted(),
+        width,
+    );
 }
 
-fn push_phrase_grid(lines: &mut Vec<Line<'static>>, words: &[&str], width: u16) {
-    let columns = (usize::from(width) / 14).clamp(1, 4);
-    for (row, chunk) in words.chunks(columns).enumerate() {
-        let mut spans = Vec::with_capacity(chunk.len() * 2);
-        for (column, word) in chunk.iter().enumerate() {
-            let number = row * columns + column + 1;
-            spans.push(Span::styled(format!("{number:>2} "), theme::muted()));
-            spans.push(Span::styled(format!("{word:<11}"), theme::secret()));
+fn render_recovery(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
+    let sample;
+    let seed = match &app.source {
+        Source::Sample => {
+            sample = SeedPhrase::sample();
+            &sample
         }
-        lines.push(Line::from(spans));
-    }
+        Source::Generated(seed) | Source::Pasted(Material::SeedPhrase(seed)) => seed,
+        Source::Pasted(_) => return,
+    };
+    let block = Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(theme::border_active())
+        .title(Span::styled(" Recovery phrase ", theme::title()))
+        .padding(Padding::horizontal(1));
+    let inner = block.inner(area);
+    let mut lines = phrase_grid(&seed.words(), inner.width);
+    let grid_rows = lines.len();
+    let passphrase = seed.passphrase.as_deref().unwrap_or("none");
+    push_field(
+        &mut lines,
+        "passphrase",
+        passphrase,
+        theme::secret(),
+        inner.width,
+    );
+
+    app.viewport_rows = inner.height.max(1);
+    let estimated_passphrase_rows =
+        usize::from(labelled_rows(LABEL_WIDTH, passphrase, inner.width));
+    let max_scroll =
+        (grid_rows + estimated_passphrase_rows).saturating_sub(usize::from(inner.height));
+    app.reveal_scroll = app
+        .reveal_scroll
+        .min(u16::try_from(max_scroll).unwrap_or(u16::MAX));
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: false })
+            .scroll((app.reveal_scroll, 0))
+            .block(block),
+        area,
+    );
+}
+
+fn phrase_grid<'a>(words: &[&'a str], width: u16) -> Vec<Line<'a>> {
+    let column_width = words
+        .iter()
+        .map(|word| Span::raw(*word).width())
+        .max()
+        .unwrap_or(0)
+        + 5;
+    let columns = (usize::from(width) / column_width).clamp(1, 4);
+    words
+        .chunks(columns)
+        .enumerate()
+        .map(|(row, chunk)| {
+            let mut spans = Vec::with_capacity(chunk.len() * 3);
+            for (column, word) in chunk.iter().enumerate() {
+                let number = row * columns + column + 1;
+                let word = Span::styled(*word, theme::secret());
+                let padding = column_width.saturating_sub(3 + word.width());
+                spans.push(Span::styled(format!("{number:>2} "), theme::muted()));
+                spans.push(word);
+                spans.push(Span::raw(" ".repeat(padding)));
+            }
+            Line::from(spans)
+        })
+        .collect()
 }
 
 fn push_key_lines(lines: &mut Vec<Line<'static>>, info: &ExtendedKeyInfo, width: u16) {
@@ -387,12 +440,12 @@ fn push_gap(lines: &mut Vec<Line<'static>>, compact: bool) {
 }
 
 /// Push `label value` on one row, or on two rows when the value would wrap.
-fn push_field(lines: &mut Vec<Line<'static>>, label: &str, value: &str, style: Style, width: u16) {
+fn push_field(lines: &mut Vec<Line<'_>>, label: &str, value: &str, style: Style, width: u16) {
     push_labelled(lines, label, LABEL_WIDTH, value, style, width);
 }
 
 fn push_labelled(
-    lines: &mut Vec<Line<'static>>,
+    lines: &mut Vec<Line<'_>>,
     label: &str,
     label_width: usize,
     value: &str,
@@ -638,7 +691,7 @@ fn hints_for(app: &App) -> Vec<Hint> {
         Mode::Explorer => vec![
             hint("/", "paste", 1),
             hint("g", "generate", 2),
-            hint("r", if app.reveal { "hide" } else { "reveal" }, 2),
+            hint("r", "reveal", 2),
             hint("t", "network", 4),
             hint("↑↓", "index", 3),
             hint("Tab", "branch", 3),
@@ -662,6 +715,11 @@ fn hints_for(app: &App) -> Vec<Hint> {
         ],
         Mode::Jump => vec![hint("Enter", "go", 0), hint("Esc", "cancel", 0)],
         Mode::Help => vec![hint("Esc", "close", 0)],
+        Mode::Reveal => vec![
+            hint("↑↓", "scroll", 0),
+            hint("PgUp/PgDn", "page", 1),
+            hint("Esc/r", "hide", 0),
+        ],
     }
 }
 
@@ -1084,6 +1142,41 @@ mod tests {
     }
 
     #[test]
+    fn small_reveal_view_can_show_every_generated_word() -> Result<()> {
+        let mut app = App::new();
+        press(&mut app, KeyCode::Char('g'));
+        let seed = app.source.seed_phrase().expect("generated mnemonic");
+        let words = seed.words();
+        assert_eq!(words.len(), 24);
+        press(&mut app, KeyCode::Char('r'));
+
+        for (width, height) in [(40, 10), (60, 20), (110, 42)] {
+            let mut seen = [false; 24];
+            for _ in 0..words.len() {
+                let frame = text(&draw(&mut app, width, height)?);
+                let tokens: Vec<_> = frame.split_whitespace().collect();
+                for pair in tokens.windows(2) {
+                    if let Ok(index) = pair[0].parse::<usize>() {
+                        if index > 0 && words.get(index - 1) == Some(&pair[1]) {
+                            seen[index - 1] = true;
+                        }
+                    }
+                }
+                press(&mut app, KeyCode::Down);
+            }
+            assert!(
+                seen.into_iter().all(|word_seen| word_seen),
+                "all word indices should be visible at {width}×{height}"
+            );
+            press(&mut app, KeyCode::Esc);
+            assert!(!text(&draw(&mut app, width, height)?).contains("Recovery phrase"));
+            assert_eq!(app.reveal_scroll, 0);
+            press(&mut app, KeyCode::Char('r'));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn inspector_popup_masks_typed_input() -> Result<()> {
         let mut app = App::new();
         press(&mut app, KeyCode::Char('/'));
@@ -1178,7 +1271,6 @@ mod tests {
     #[test]
     fn narrow_and_tiny_terminals_render_without_panicking() -> Result<()> {
         let mut app = App::new();
-        press(&mut app, KeyCode::Char('r'));
 
         let narrow = text(&draw(&mut app, 60, 20)?);
         assert!(narrow.contains("EasyDoge KM"));
@@ -1199,7 +1291,12 @@ mod tests {
         for (width, height) in [(40, 10), (41, 11), (79, 12), (80, 10), (10, 3), (1, 1)] {
             draw(&mut app, width, height)?;
         }
-        for mode in [KeyCode::Char('/'), KeyCode::Char(':'), KeyCode::Char('?')] {
+        for mode in [
+            KeyCode::Char('/'),
+            KeyCode::Char(':'),
+            KeyCode::Char('?'),
+            KeyCode::Char('r'),
+        ] {
             let mut app = App::new();
             press(&mut app, mode);
             for (width, height) in [(40, 10), (60, 12), (200, 60)] {
