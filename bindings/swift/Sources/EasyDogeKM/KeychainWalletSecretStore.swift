@@ -4,9 +4,29 @@ import Security
 
 public final actor KeychainWalletSecretStore: WalletSecretStore {
     private let service: String
+    private let addItem: @Sendable ([String: Any]) -> OSStatus
+    private let copyItem: @Sendable ([String: Any]) -> (OSStatus, CFTypeRef?)
 
     public init(service: String = "io.easydoge.km.wallet-secrets") {
+        self.init(
+            service: service,
+            addItem: { SecItemAdd($0 as CFDictionary, nil) },
+            copyItem: {
+                var result: CFTypeRef?
+                let status = SecItemCopyMatching($0 as CFDictionary, &result)
+                return (status, result)
+            }
+        )
+    }
+
+    init(
+        service: String,
+        addItem: @escaping @Sendable ([String: Any]) -> OSStatus,
+        copyItem: @escaping @Sendable ([String: Any]) -> (OSStatus, CFTypeRef?)
+    ) {
         self.service = service
+        self.addItem = addItem
+        self.copyItem = copyItem
     }
 
     public func storeMnemonic(
@@ -23,8 +43,7 @@ public final actor KeychainWalletSecretStore: WalletSecretStore {
             query.removeValue(forKey: kSecAttrAccessible as String)
         }
 
-        SecItemDelete(query as CFDictionary)
-        let status = SecItemAdd(query as CFDictionary, nil)
+        let status = addItem(query)
         guard status == errSecSuccess else {
             throw KeychainWalletSecretStoreError.keychain(status)
         }
@@ -44,8 +63,53 @@ public final actor KeychainWalletSecretStore: WalletSecretStore {
             query[kSecUseAuthenticationContext as String] = context
         }
 
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return try readMnemonic(query)
+    }
+
+    public func protectionLevel(handle: StoredWalletHandle) async throws -> StorageProtectionLevel {
+        let query = attributesQuery(account: handle.id)
+        let (status, _) = copyItem(query)
+        if status == errSecSuccess {
+            return .osBacked
+        }
+        #if os(macOS) && !targetEnvironment(macCatalyst)
+        if status == errSecItemNotFound {
+            let (legacyStatus, _) = copyItem(legacyQuery(from: query))
+            guard legacyStatus == errSecSuccess else {
+                throw KeychainWalletSecretStoreError.keychain(legacyStatus)
+            }
+            return .unsupported
+        }
+        #endif
+        throw KeychainWalletSecretStoreError.keychain(status)
+    }
+
+    #if os(macOS) && !targetEnvironment(macCatalyst)
+    /// Reads a handle created by a version that used the file-based macOS Keychain.
+    /// Call from an explicit recovery flow after authenticating the user in the host app.
+    public func recoverLegacyMnemonic(handle: StoredWalletHandle) async throws -> String {
+        let (status, _) = copyItem(attributesQuery(account: handle.id))
+        guard status == errSecItemNotFound else {
+            if status == errSecSuccess {
+                throw KeychainWalletSecretStoreError.legacyRecoveryUnavailable
+            }
+            throw KeychainWalletSecretStoreError.keychain(status)
+        }
+        var query = legacyQuery(from: baseQuery(account: handle.id))
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        return try readMnemonic(query)
+    }
+
+    private func legacyQuery(from query: [String: Any]) -> [String: Any] {
+        var query = query
+        query.removeValue(forKey: kSecUseDataProtectionKeychain as String)
+        return query
+    }
+    #endif
+
+    private func readMnemonic(_ query: [String: Any]) throws -> String {
+        let (status, result) = copyItem(query)
         guard status == errSecSuccess else {
             throw KeychainWalletSecretStoreError.keychain(status)
         }
@@ -55,24 +119,23 @@ public final actor KeychainWalletSecretStore: WalletSecretStore {
         return mnemonic
     }
 
-    public func protectionLevel(handle: StoredWalletHandle) async throws -> StorageProtectionLevel {
-        var query = baseQuery(account: handle.id)
+    private func attributesQuery(account: String) -> [String: Any] {
+        var query = baseQuery(account: account)
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess else {
-            throw KeychainWalletSecretStoreError.keychain(status)
-        }
-        return .osBacked
+        return query
     }
 
     private func baseQuery(account: String) -> [String: Any] {
-        [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
+        #if os(macOS) && !targetEnvironment(macCatalyst)
+        query[kSecUseDataProtectionKeychain as String] = true
+        #endif
+        return query
     }
 
     private func makeAccessControl(protection: StoredWalletProtection) throws -> SecAccessControl? {
@@ -104,4 +167,7 @@ public enum KeychainWalletSecretStoreError: Error, Sendable, Equatable {
     case keychain(OSStatus)
     case accessControl
     case invalidData
+    #if os(macOS) && !targetEnvironment(macCatalyst)
+    case legacyRecoveryUnavailable
+    #endif
 }
