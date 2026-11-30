@@ -803,6 +803,7 @@ fn signing_envelope_does_not_duplicate_signatures_from_the_same_key() {
 #[test]
 fn signing_envelope_rejects_duplicate_and_out_of_range_input_descriptors() {
     let mut duplicated = p2pkh_envelope();
+    duplicated.unsigned_tx_hex = two_input_unsigned_tx_hex();
     duplicated.inputs.push(duplicated.inputs[0].clone());
     let error = sign_signing_envelope(&duplicated, &parity_wif()).unwrap_err();
     assert!(error.to_string().contains("more than once"), "{error}");
@@ -1206,7 +1207,7 @@ fn signing_envelope_rejects_redeem_script_above_the_p2sh_push_limit() {
         .collect::<Vec<_>>();
     let redeem_script_hex = multisig_redeem_script_hex(2, &public_keys_hex);
     assert_eq!(redeem_script_hex.len() / 2, 547);
-    let envelope = p2sh_multisig_envelope(&redeem_script_hex, Some(2), public_keys_hex);
+    let envelope = p2sh_multisig_envelope(&redeem_script_hex, Some(2), vec![]);
 
     let signing = sign_signing_envelope(&envelope, &parity_wif()).unwrap_err();
     assert!(
@@ -1947,6 +1948,68 @@ fn signing_envelope_rejects_more_signatures_than_its_inputs_allow_before_verifyi
             "{error}"
         );
     }
+}
+
+#[test]
+fn signing_envelope_limits_descriptor_count_to_transaction_inputs() {
+    let mut envelope = p2pkh_envelope();
+    envelope.inputs.push(envelope.inputs[0].clone());
+
+    assert!(limit_error(sign_signing_envelope(&envelope, &parity_wif()))
+        .contains("2 input descriptors, which exceeds the limit of 1"));
+}
+
+#[test]
+fn signing_envelope_bounds_signature_fields_before_verification() {
+    let wif = parity_wif();
+    let mut envelope = sign_signing_envelope(&p2pkh_envelope(), &wif).unwrap();
+    let original_key = envelope.signatures[0].public_key_hex.clone();
+    envelope.signatures[0].public_key_hex = "00".repeat(66);
+    assert!(limit_error(sign_signing_envelope(&envelope, &wif))
+        .contains("signature public key has 132 hex characters"));
+
+    envelope.signatures[0].public_key_hex = original_key;
+    envelope.signatures[0].signature_hex = "00".repeat(74);
+    assert!(limit_error(finalize_signing_envelope(&envelope))
+        .contains("signature has 148 hex characters"));
+
+    // Partial coverage also validates sizes of opaque signatures it would copy.
+    envelope.unsigned_tx_hex = two_input_unsigned_tx_hex();
+    envelope.signatures[0].input_index = 1;
+    assert!(limit_error(combine_signing_envelopes(&[envelope]))
+        .contains("signature has 148 hex characters"));
+}
+
+#[test]
+fn signing_envelope_bounds_declared_multisig_keys() {
+    let mut fixture = two_of_two_fixture(&parity_unsigned_tx_hex(), 0);
+    fixture.envelope.inputs[0].multisig_public_keys_hex = vec!["00".repeat(33); 16];
+    assert!(
+        limit_error(sign_signing_envelope(&fixture.envelope, &fixture.wifs[0]))
+            .contains("16 multisig public keys, which exceeds the limit of 15")
+    );
+
+    fixture.envelope.inputs[0].multisig_public_keys_hex = vec!["00".repeat(34); 2];
+    assert!(
+        limit_error(sign_signing_envelope(&fixture.envelope, &fixture.wifs[0]))
+            .contains("multisig public key has 68 hex characters")
+    );
+}
+
+#[test]
+fn compose_builder_checks_op_return_length_before_decoding() {
+    let mut request = key_one_compose_request(true);
+    request.outputs.push(TransactionOutput {
+        kind: TransactionOutputKind::OpReturn,
+        value_koinu: 0,
+        address: None,
+        op_return_data_hex: Some("00".repeat(80)),
+        script_hex: None,
+    });
+    assert!(compose_and_sign_transaction(&request).is_ok());
+    request.outputs.last_mut().unwrap().op_return_data_hex = Some("zz".repeat(81));
+    assert!(limit_error(compose_and_sign_transaction(&request))
+        .contains("OP_RETURN data has 162 hex characters"));
 }
 
 #[test]
