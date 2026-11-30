@@ -8,6 +8,7 @@ import io.easydoge.km.BiometricPromptWalletAuthenticator
 import io.easydoge.km.EasyDogeKM
 import io.easydoge.km.StoredWalletHandle
 import io.easydoge.km.WireCodec
+import io.easydoge.km.WireCodecException
 import io.easydoge.km.WireEnumCodec
 import uniffi.easydoge_km_ffi.AuditedInput
 import uniffi.easydoge_km_ffi.ChangeDestination
@@ -374,7 +375,7 @@ private fun Map<String, Any?>.toComposeTransactionRequest(): ComposeTransactionR
         feePolicy = dictionary("feePolicy").toFeePolicy(),
         coinSelection = parseCoinSelectionStrategy(this["coinSelection"] as? String),
         change = (this["change"] as? Map<*, *>)?.let { dictionary("change").toChangeDestination() },
-        options = dictionary("options").toTransactionOptions(),
+        options = toTransactionOptions(),
     )
 
 private fun Map<String, Any?>.toSpendableUtxo(): SpendableUtxo =
@@ -421,13 +422,20 @@ private fun Map<String, Any?>.toChangeDestination(): ChangeDestination =
         derivationPath = this["derivationPath"] as? String,
     )
 
-private fun Map<String, Any?>.toTransactionOptions(): TransactionOptions =
-    TransactionOptions(
-        version = WireCodec.int32(this["version"] ?: 1, "version"),
-        lockTime = WireCodec.uint32(this["lockTime"] ?: 0, "lockTime"),
-        sequence = WireCodec.uint32(this["sequence"] ?: 4294967295.0, "sequence"),
-        sighashType = WireCodec.uint32(this["sighashType"] ?: 1, "sighashType"),
+private fun Map<String, Any?>.toTransactionOptions(): TransactionOptions {
+    val options = if (containsKey("options")) {
+        this["options"] as? Map<*, *>
+            ?: throw WireCodecException("Invalid options: expected an object")
+    } else {
+        emptyMap<String, Any?>()
+    }
+    return TransactionOptions(
+        version = WireCodec.int32(options["version"] ?: 1, "version"),
+        lockTime = WireCodec.uint32(options["lockTime"] ?: 0, "lockTime"),
+        sequence = WireCodec.uint32(options["sequence"] ?: 4294967295.0, "sequence"),
+        sighashType = WireCodec.uint32(options["sighashType"] ?: 1, "sighashType"),
     )
+}
 
 private fun Network.raw(): String = when (this) {
     Network.MAINNET -> "mainnet"

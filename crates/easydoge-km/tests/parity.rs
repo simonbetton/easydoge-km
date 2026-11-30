@@ -2814,6 +2814,36 @@ fn uncompressed_wif_cannot_sign_p2sh_multisig_inputs() {
 }
 
 #[test]
+fn compose_builder_rejects_nonzero_lock_time_with_final_sequence() {
+    let mut request = key_one_compose_request(true);
+    request.options.lock_time = 1_000_000;
+
+    assert!(matches!(
+        compose_and_sign_transaction(&request),
+        Err(easydoge_km::Error::InvalidTransaction(message))
+            if message == "nonzero lock time requires a non-final input sequence"
+    ));
+}
+
+#[test]
+fn compose_builder_serializes_effective_lock_time_and_sequence() {
+    let mut request = key_one_compose_request(true);
+    request.options.lock_time = 1_000_000;
+    request.options.sequence = 0xffff_fffe;
+
+    let built = compose_and_sign_transaction(&request).unwrap();
+    let signed = built.signed_tx_hex.expect("fixture has a signer");
+    for tx_hex in [built.unsigned_tx_hex, signed] {
+        let tx: bitcoin::Transaction = deserialize(&hex::decode(tx_hex).unwrap()).unwrap();
+        assert_eq!(tx.lock_time.to_consensus_u32(), request.options.lock_time);
+        assert!(tx
+            .input
+            .iter()
+            .all(|input| input.sequence.to_consensus_u32() == request.options.sequence));
+    }
+}
+
+#[test]
 fn compose_builder_signs_with_uncompressed_wif_and_sizes_the_fee_for_a_65_byte_key() {
     let result = compose_and_sign_transaction(&key_one_compose_request(false)).unwrap();
     // 10 bytes of framing, one 181-byte input (65-byte key push), two 34-byte outputs.

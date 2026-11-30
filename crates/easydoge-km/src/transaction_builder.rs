@@ -379,6 +379,11 @@ fn validate_request(request: &ComposeTransactionRequest) -> Result<()> {
             "transaction version must be positive".to_owned(),
         ));
     }
+    if request.options.lock_time != 0 && request.options.sequence == DEFAULT_SEQUENCE {
+        return Err(Error::InvalidTransaction(
+            "nonzero lock time requires a non-final input sequence".to_owned(),
+        ));
+    }
     validate_sighash_type(request.options.sighash_type)?;
     reject_duplicate_outpoints(&request.utxos)?;
     Ok(())

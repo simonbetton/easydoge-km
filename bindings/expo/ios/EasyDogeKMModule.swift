@@ -150,9 +150,12 @@ private enum EasyDogeKMExpoError: LocalizedError {
     case invalidUtxoSignerKind(String)
     case invalidTransactionOutputKind(String)
     case invalidCoinSelectionStrategy(String)
+    case invalidTransactionOptions
 
     var errorDescription: String? {
         switch self {
+        case .invalidTransactionOptions:
+            return "Invalid options: expected an object"
         case let .invalidSigningInputKind(value):
             return "Invalid signing input kind: \(value)"
         case let .invalidUtxoSignerKind(value):
@@ -425,7 +428,7 @@ private extension ComposeTransactionRequest {
             feePolicy: try FeePolicy.fromDictionary(dictionary(value["feePolicy"])),
             coinSelection: try CoinSelectionStrategy.fromRawString(value["coinSelection"] as? String),
             change: try (value["change"] as? [String: Any]).map { try ChangeDestination.fromDictionary($0) },
-            options: try TransactionOptions.fromDictionary(dictionary(value["options"]))
+            options: try TransactionOptions.fromDictionary(value["options"])
         )
     }
 }
@@ -490,8 +493,17 @@ private extension ChangeDestination {
 }
 
 private extension TransactionOptions {
-    static func fromDictionary(_ value: [String: Any]) throws -> TransactionOptions {
-        TransactionOptions(
+    static func fromDictionary(_ input: Any?) throws -> TransactionOptions {
+        let value: [String: Any]
+        if let input {
+            guard let options = input as? [String: Any] else {
+                throw EasyDogeKMExpoError.invalidTransactionOptions
+            }
+            value = options
+        } else {
+            value = [:]
+        }
+        return TransactionOptions(
             version: try WireCodec.int32(value["version"] ?? 1, field: "version"),
             lockTime: try WireCodec.uint32(value["lockTime"] ?? 0, field: "lockTime"),
             sequence: try WireCodec.uint32(value["sequence"] ?? 4294967295.0, field: "sequence"),
