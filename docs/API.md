@@ -8,7 +8,7 @@ EasyDoge KM has one source of truth: the Rust core crate. Rust backend services 
 - `testnet`
 - `regtest`
 
-Extended keys are emitted using the selected Dogecoin network's version bytes: `dgpv`/`dgub` on mainnet and `tprv`/`tpub` on testnet and regtest. The normal `Xpriv`/`Xpub` APIs also accept legacy Bitcoin-style prefixes and interpret them using the record's `network` field; there is no separate compatibility-import API. The CLI defaults to mainnet, so specify `--network` when importing keys for another network. The TUI uses prefix-based classification described in [CLI.md](CLI.md#networks).
+Extended keys are emitted using the selected Dogecoin network's version bytes: `dgpv`/`dgub` on mainnet and `tprv`/`tpub` on testnet and regtest. The normal `Xpriv`/`Xpub` APIs also accept legacy Bitcoin-style prefixes and interpret them using the record's `network` field; there is no separate compatibility-import API. The CLI defaults to mainnet, so specify `--network` when importing keys for another network. The TUI uses prefix-based classification described in [CLI.md](CLI.md#networks). Imports also validate the BIP32 master-key metadata and the private-key data marker.
 
 ## Key and Seed APIs
 
