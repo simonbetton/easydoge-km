@@ -44,6 +44,9 @@ export function isKoinu(value: unknown): value is Koinu {
 }
 
 export function koinuFromBigInt(value: bigint): Koinu {
+  if (typeof value !== "bigint") {
+    throw new TypeError("koinu amount must be a bigint");
+  }
   if (value < 0n || value > MAX_KOINU) {
     throw new RangeError(`koinu amount out of range: ${value}`);
   }
