@@ -115,6 +115,11 @@ The Apple helper rebuilds `dist/apple/` and creates `dist/apple/easydoge_km_ffi.
 
 Before distributing mobile packages, complete and verify their native integration. The Swift manifest uses a workspace `target/debug` linker path rather than an XCFramework binary target; that is an integration gap the artifact scripts do not handle. The Expo package is assembled from the artifacts above by `scripts/pack-expo-package.sh`, described below. See [bindings/README.md](../bindings/README.md).
 
+
+### Cargo parity fixtures
+
+`test-vectors/parity.json` is the source fixture for Rust and mobile. After editing it, copy it to `crates/easydoge-km/tests/fixtures/parity.json` and `crates/easydoge-km-ffi/tests/fixtures/parity.json`. The release script checks both copies byte for byte. Each crate ships its own fixture so its integration tests can run from the unpacked archive.
+
 ## Expo Package
 
 `@easydoge/km-expo` is assembled at pack time; nothing it vendors is committed.

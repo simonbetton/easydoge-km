@@ -10,7 +10,7 @@ use easydoge_km_ffi::{
 use serde_json::Value;
 
 fn vectors() -> Value {
-    serde_json::from_str(include_str!("../../../test-vectors/parity.json")).expect("parity vectors")
+    serde_json::from_str(include_str!("fixtures/parity.json")).expect("parity vectors")
 }
 
 #[test]

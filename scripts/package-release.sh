@@ -27,6 +27,15 @@ require_clean_checkout() {
 }
 
 require_clean_checkout "before verification"
+# Keep the archive-local copies in sync with the workspace fixture used by mobile.
+for crate in easydoge-km easydoge-km-ffi; do
+  fixture="crates/$crate/tests/fixtures/parity.json"
+  if ! cmp -s test-vectors/parity.json "$fixture"; then
+    echo "$fixture differs from test-vectors/parity.json. Refresh the packaged fixture before releasing." >&2
+    exit 1
+  fi
+done
+
 ./scripts/verify.sh
 require_clean_checkout "after verification"
 
