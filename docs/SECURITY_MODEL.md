@@ -60,6 +60,8 @@ The Rust core does not provide durable secret storage. Platform packages provide
 
 The adapters store the mnemonic only, not its optional BIP39 passphrase. Applications must retain the handle and arrange recovery of both mnemonic and passphrase. Passing a different protection mode to export never rewrites the access controls selected at storage time: Android rejects a mismatched prompted mode, and iOS applies the stored access control whatever the request says.
 
+Native macOS builds use the data-protection Keychain for new wallet items and ordinary export. Older versions could create items in the file-based Keychain. On a data-protection lookup miss, `protectionLevel` reports `unsupported` if a legacy item exists. A native host can offer an explicit recovery flow that authenticates the user, calls `recoverLegacyMnemonic(handle:)`, and stores the result with a policy the user chooses. Persist the new handle only after the new store succeeds. Legacy recovery uses the file-based item's OS access controls, leaves the old item in place, and is available only after a primary lookup returns item-not-found. Authentication and entitlement errors from the primary backend are returned to the host. [Apple’s macOS Keychain guide](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)
+
 Applications remain responsible for backup UX, user authentication policy, device compromise assumptions, and recovery flows.
 
 ## Verification Limits
