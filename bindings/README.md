@@ -9,6 +9,8 @@ These packages are façades over the Rust `easydoge-km` core crate.
 
 Swift, Kotlin, and Expo expose the operations listed in the [API guide](../docs/API.md), including message signing, P2PKH transaction signing, signing envelopes, multisig descriptors, and transaction composition. The Expo bridge is handwritten; platform storage is implemented in Swift/Kotlin, not Rust.
 
+Standalone Android apps receive JNA's Android AAR through their Gradle project dependency. JVM tests use the desktop JNA JAR. Run `./scripts/verify-android-consumer.sh` after building the Android Rust libraries. The fixture assembles a standalone arm64 APK and checks it contains both `libeasydoge_km_ffi.so` and `libjnidispatch.so`.
+
 Regenerate UniFFI sources with:
 
 ```sh

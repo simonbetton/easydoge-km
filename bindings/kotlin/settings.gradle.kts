@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "easydoge-km-android"
 include(":easydoge-km")
 
+include(":android-consumer-fixture")
