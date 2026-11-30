@@ -6,11 +6,10 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.Cipher
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * A [WalletAuthenticator] that shows the AndroidX `BiometricPrompt`, bound to the wallet cipher
@@ -31,43 +30,39 @@ class BiometricPromptWalletAuthenticator(
                 "Stored wallet authentication requires a foreground FragmentActivity",
             )
         val promptInfo = promptInfo(protection)
-        return suspendCoroutine { continuation ->
-            val settled = AtomicBoolean(false)
-            activity.runOnUiThread {
-                try {
-                    check(!activity.isFinishing && !activity.supportFragmentManager.isStateSaved) {
-                        "Stored wallet authentication requires a resumed activity"
-                    }
-                    val callback = object : BiometricPrompt.AuthenticationCallback() {
-                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                            if (!settled.compareAndSet(false, true)) return
-                            val authorized = result.cryptoObject?.cipher
-                            if (authorized == null) {
-                                continuation.resumeWithException(
-                                    WalletAuthenticationException("Authentication result did not include the wallet cipher"),
-                                )
-                            } else {
-                                continuation.resume(authorized)
-                            }
-                        }
-
-                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                            if (!settled.compareAndSet(false, true)) return
-                            continuation.resumeWithException(
-                                WalletAuthenticationException("Stored wallet authentication failed: $errString", errorCode),
-                            )
-                        }
-                        // onAuthenticationFailed (a rejected attempt) is not terminal: the prompt stays open.
-                    }
-                    BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
-                        .authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
-                } catch (error: Exception) {
-                    if (settled.compareAndSet(false, true)) {
-                        continuation.resumeWithException(error)
+        val mainExecutor = ContextCompat.getMainExecutor(activity)
+        return promptSession.authenticate(mainExecutor) { complete ->
+            check(!activity.isFinishing && !activity.supportFragmentManager.isStateSaved) {
+                "Stored wallet authentication requires a resumed activity"
+            }
+            val callback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    val authorized = result.cryptoObject?.cipher
+                    if (authorized == null) {
+                        complete(
+                            Result.failure(
+                                WalletAuthenticationException("Authentication result did not include the wallet cipher"),
+                            ),
+                        )
+                    } else {
+                        complete(Result.success(authorized))
                     }
                 }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    complete(Result.failure(WalletAuthenticationException("Stored wallet authentication failed: $errString", errorCode)))
+                }
+                // A rejected attempt is nonterminal. AndroidX keeps the prompt open.
             }
+            val prompt = BiometricPrompt(activity, mainExecutor, callback)
+            prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
+            prompt::cancelAuthentication
         }
+    }
+
+    private companion object {
+        // AndroidX shares callback ownership with other prompts in the same activity.
+        val promptSession = WalletPromptSession()
     }
 
     private fun promptInfo(protection: StoredWalletProtection): BiometricPrompt.PromptInfo {
@@ -88,5 +83,53 @@ class BiometricPromptWalletAuthenticator(
                 error("Stored wallet protection no-prompt does not use an authenticator")
         }
         return builder.build()
+    }
+}
+
+/** Owns one SDK prompt until the main thread sees its terminal callback. */
+internal class WalletPromptSession {
+    private val active = AtomicBoolean(false)
+
+    suspend fun authenticate(
+        mainExecutor: Executor,
+        launch: ((Result<Cipher>) -> Unit) -> (() -> Unit),
+    ): Cipher = suspendCancellableCoroutine { continuation ->
+        if (!active.compareAndSet(false, true)) {
+            continuation.resumeWith(Result.failure(WalletAuthenticationException("Wallet authentication is already in progress")))
+            return@suspendCancellableCoroutine
+        }
+
+        val settled = AtomicBoolean(false)
+        // Only the main executor creates or invokes the platform cancellation action.
+        var cancelPrompt: (() -> Unit)? = null
+        fun complete(result: Result<Cipher>) {
+            if (!settled.compareAndSet(false, true)) return
+            active.set(false)
+            continuation.resumeWith(result)
+        }
+
+        continuation.invokeOnCancellation {
+            mainExecutor.execute {
+                if (!settled.get()) {
+                    try {
+                        cancelPrompt?.invoke()
+                    } catch (error: Exception) {
+                        complete(Result.failure(error))
+                    }
+                }
+            }
+        }
+
+        mainExecutor.execute {
+            try {
+                if (continuation.isActive) {
+                    cancelPrompt = launch(::complete)
+                } else if (settled.compareAndSet(false, true)) {
+                    active.set(false)
+                }
+            } catch (error: Exception) {
+                complete(Result.failure(error))
+            }
+        }
     }
 }

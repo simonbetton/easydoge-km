@@ -35,6 +35,7 @@ dependencies {
     add(desktopJna.name, jna)
     testRuntimeOnly(files(desktopJna))
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }

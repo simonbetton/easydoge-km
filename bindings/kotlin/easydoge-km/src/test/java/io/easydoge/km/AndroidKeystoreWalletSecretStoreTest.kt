@@ -7,10 +7,14 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import kotlin.coroutines.suspendCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 
 /**
  * Exercises the store's authentication flow on the JVM with a software key vault and a fake
@@ -167,6 +171,32 @@ class AndroidKeystoreWalletSecretStoreTest {
             runSuspend { AndroidKeystoreWalletSecretStore.inMemory().storeMnemonic(mnemonic, StoredWalletProtection.Biometric) }
         }
         assertTrue(error.message!!.contains("requires a WalletAuthenticator"))
+    }
+
+    @Test
+    fun lateApprovalAfterCallerCancellationDoesNotPublishARecord() = runBlocking {
+        lateinit var approval: Continuation<Cipher>
+        lateinit var pendingCipher: Cipher
+        val store = store(object : WalletAuthenticator {
+            override suspend fun authorize(cipher: Cipher, protection: StoredWalletProtection): Cipher =
+                suspendCoroutine {
+                    pendingCipher = cipher
+                    approval = it
+                }
+        })
+        val request = async(start = CoroutineStart.UNDISPATCHED) {
+            store.storeMnemonic(mnemonic, StoredWalletProtection.Biometric)
+        }
+        assertEquals(1, vault.keys.size)
+
+        request.cancel()
+        approval.resumeWith(Result.success(pendingCipher))
+        request.join()
+
+        assertTrue(request.isCancelled)
+        assertTrue(repository.records.isEmpty())
+        assertTrue(vault.keys.isEmpty())
+        assertEquals(1, vault.deleted.size)
     }
 
     /** Runs a suspend block that never actually suspends (all fakes here complete synchronously). */
