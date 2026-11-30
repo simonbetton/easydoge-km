@@ -1,12 +1,15 @@
 package io.easydoge.km
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FileWalletRecordRepositoryTest {
     private val directory: File = Files.createTempDirectory("easydoge-km-records").toFile()
@@ -18,6 +21,11 @@ class FileWalletRecordRepositoryTest {
         protectionLevel = StorageProtectionLevel.OsBacked,
         protection = StoredWalletProtection.DeviceCredential,
     )
+
+    @AfterTest
+    fun removeTemporaryDirectory() {
+        directory.deleteRecursively()
+    }
 
     @Test
     fun savedRecordsSurviveANewRepositoryInstance() {
@@ -38,7 +46,20 @@ class FileWalletRecordRepositoryTest {
         assertNull(repository.load(id))
         repository.save(record)
         repository.delete(id)
+        repository.delete(id)
         assertNull(repository.load(id))
+    }
+
+    @Test
+    fun deletionReportsAnExistingPathItCannotRemove() {
+        val repository = FileWalletRecordRepository(directory)
+        val target = File(directory, "$id.record")
+        assertTrue(target.mkdir())
+        val child = File(target, "occupied")
+        assertTrue(child.createNewFile())
+
+        assertFailsWith<IOException> { repository.delete(id) }
+        assertTrue(child.isFile)
     }
 
     @Test

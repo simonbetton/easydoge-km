@@ -3,6 +3,7 @@ package io.easydoge.km
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 /** Durable storage for encrypted [StoredWalletRecord]s, keyed by handle id. */
 interface WalletRecordRepository {
@@ -10,6 +11,7 @@ interface WalletRecordRepository {
 
     fun save(record: StoredWalletRecord)
 
+    /** Removes the record if present. An I/O failure is reported to the caller. */
     fun delete(id: String)
 }
 
@@ -54,7 +56,10 @@ class FileWalletRecordRepository(private val directory: File) : WalletRecordRepo
     }
 
     override fun delete(id: String) {
-        recordFile(id).delete()
+        val file = recordFile(id)
+        if (!file.delete() && file.exists()) {
+            throw IOException("Could not delete stored wallet record")
+        }
     }
 
     private fun recordFile(id: String): File {
