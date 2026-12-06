@@ -41,14 +41,14 @@ jobs:
           java-version: "17"
 
       - name: Set up Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 
       - name: Install CI tools
         run: |
           brew install ripgrep
-          npm install --global pnpm@12.23.0
+          npm install --global pnpm@12.26.0
 
       - name: Fetch dependencies
         run: cargo fetch --locked

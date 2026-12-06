@@ -11,7 +11,7 @@ Install:
 - JDK 17 for Android/Kotlin checks
 - Node.js 20 or newer and pnpm for Expo TypeScript and bitcoinjs cross-checks
 - Bash and ripgrep for the verification scripts
-- Android SDK platform 36, with `ANDROID_HOME` or `bindings/kotlin/local.properties` pointing to the SDK
+- Android SDK platform 36.1, with `ANDROID_HOME` or `bindings/kotlin/local.properties` pointing to the SDK
 
 Run the full suite on macOS with an Apple development toolchain: the Swift storage implementation imports Security and LocalAuthentication. The Android NDK and `cargo-ndk` are needed only for native Android artifact builds and for `./scripts/verify-expo-native.sh`, which also needs CocoaPods and network access.
 
