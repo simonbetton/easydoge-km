@@ -15,6 +15,12 @@ The project uses semantic versioning for public APIs once it reaches `1.0.0`. Du
 
 ### Changed
 
+- Refreshed compatible Rust dependencies in `Cargo.lock`. Direct crates were already current. Notable transitive updates include `serde_json` 1.0.156, `sha2` 0.11.3, `cc` 1.13.0, and `nix` 0.32.0.
+- Updated Gradle from 9.9.2 to 9.9.3. The Android Gradle Plugin stays at 9.5.3 and the Kotlin compiler stays at 2.4.21.
+- Updated `kotlinx-coroutines-core` from 1.10.2 to 1.11.0 and `androidx.biometric` from 1.1.0 to 1.4.0. The standalone Android library and consumer fixture now compile against SDK 36.1, which Biometric 1.4.0 requires. `BiometricPrompt` call sites are unchanged.
+- Updated the Expo native fixture from Expo 58.1.0 to 58.1.1. React Native stays at 0.88.1, the version Expo SDK 58 bundles. The `@expo/fingerprint` `minimatch` override is now `^11.0.10`. The fixture lockfile resolves `cross-spawn` to 7.1.2, inside the ranges its parents already allow, which closes the Windows command-injection advisories in 7.0.x.
+- Refreshed the bitcoinjs cross-check harness lockfile so `valibot` resolves to 1.6.0. `pnpm audit` reports no known vulnerabilities.
+- Updated CI pnpm from 12.23.0 to 12.26.0 and `actions/setup-node` from v7.1.0 to v7.2.0.
 - Upgraded UniFFI from 0.32.2 to 0.33.0 and regenerated the committed Swift and Kotlin bindings. Rebuild native libraries together with these bindings or UniFFI checksum checks will fail.
 - Refreshed Rust workspace dependencies: `clap` 4.6.10 and `sha2` 0.11.2, plus compatible transitive updates.
 - Updated the Expo native fixture from Expo 58.0.26 / React 19.3.0 to Expo 58.1.0 / React 19.3.1. React Native stays at 0.88.1, the version Expo SDK 58 bundles.

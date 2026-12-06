@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "io.easydoge.km"
-    compileSdk = 36
+    compileSdk {
+        version = release(36) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         minSdk = 24
@@ -34,8 +38,8 @@ dependencies {
 
     add(desktopJna.name, jna)
     testRuntimeOnly(files(desktopJna))
-    implementation("androidx.biometric:biometric:1.1.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("androidx.biometric:biometric:1.4.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }

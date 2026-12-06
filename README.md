@@ -33,7 +33,7 @@ EasyDoge KM provides one canonical Rust implementation, native Swift and Kotlin 
 - JDK 17 for Android/Kotlin verification
 - Node.js 20 or newer and pnpm for Expo TypeScript and cross-check verification
 - Bash and ripgrep for the verification scripts
-- Android SDK with platform 36 and an SDK path configured through `ANDROID_HOME` or `bindings/kotlin/local.properties` for Gradle checks
+- Android SDK with platform 36.1 and an SDK path configured through `ANDROID_HOME` or `bindings/kotlin/local.properties` for Gradle checks
 - Xcode for Apple release artifacts
 - Android NDK and `cargo-ndk` for Android native release artifacts
 
