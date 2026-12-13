@@ -25,6 +25,15 @@ This regenerates the committed UniFFI sources and fails if the result differs fr
 
 To compile the Expo native modules, run `./scripts/verify-expo-native.sh` (add `ios` or `android` to build one platform). It builds the Rust libraries for every Apple slice and Android ABI, packs `@easydoge/km-expo`, installs the tarball into a throwaway copy of the fixture app in `tools/expo-fixture` (Expo SDK 58, [fixture manifest](tools/expo-fixture/package.json)) under `dist/expo-fixture`, and builds that app for the iOS simulator, an unsigned iOS device target, and an Android debug APK. It needs macOS with Xcode, CocoaPods, JDK 17, the Android SDK and NDK, `cargo-ndk`, and network access, takes several minutes, and is not part of `./scripts/verify.sh`. The `Expo Native` CI workflow runs it for pull requests that touch `bindings/`, `crates/`, `scripts/`, or the fixture, and for every push to `main`.
 
+## CI security checks
+
+On pull requests and pushes to `main`, [CI](.github/workflows/ci.yml) runs two checks alongside the workspace suite.
+
+- Semgrep scans the repository with the `p/default` and `p/rust` registry rules. Findings rated `ERROR`, `HIGH`, or `CRITICAL` fail the check.
+- zizmor audits workflows and local actions offline. Invalid inputs and findings of medium severity or higher fail the check.
+
+To reproduce these checks locally, run the corresponding workflow commands from the repository root with `pipx` and `jq` installed and `RUNNER_TEMP` set to a temporary directory.
+
 ## Development Rules
 
 - Use TDD for behavior changes. Add or update a failing public-interface test first, then implement the smallest change that makes it pass.
