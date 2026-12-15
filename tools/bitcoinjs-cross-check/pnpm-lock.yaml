@@ -26,8 +26,8 @@ importers:
 
 packages:
 
-  '@noble/hashes@1.8.0':
-    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+  '@noble/hashes@1.8.2':
+    resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
     engines: {node: ^14.21.3 || >=16}
 
   '@scure/base@1.2.6':
@@ -96,7 +96,7 @@ packages:
 
 snapshots:
 
-  '@noble/hashes@1.8.0': {}
+  '@noble/hashes@1.8.2': {}
 
   '@scure/base@1.2.6': {}
 
@@ -111,7 +111,7 @@ snapshots:
 
   bip32@5.0.1:
     dependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@scure/base': 1.2.6
       uint8array-tools: 0.0.8
       valibot: 1.6.0
@@ -121,11 +121,11 @@ snapshots:
 
   bip39@3.1.2:
     dependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
 
   bitcoinjs-lib@7.0.5:
     dependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       bech32: 2.0.0
       bip174: 3.0.1
       bs58check: 4.0.0
@@ -141,7 +141,7 @@ snapshots:
 
   bs58check@4.0.0:
     dependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       bs58: 6.0.0
 
   ecpair@3.0.2:
