@@ -15,6 +15,7 @@ The project uses semantic versioning for public APIs once it reaches `1.0.0`. Du
 
 ### Changed
 
+- Updated the Expo native fixture from Expo 58.1.1 to 58.1.3 and React Native from 0.88.1 to 0.88.2, the patch line Expo SDK 58 bundles. Refreshed compatible Rust dependencies in `Cargo.lock`; notable transitive updates include `serde` 1.0.230, `serde_json` 1.0.157, `indexmap` 2.15.0, `cc` 1.14.0, and `r-efi` 7.2.0. Refreshed the bitcoinjs cross-check harness lockfile so `@noble/hashes` resolves to 1.8.2.
 - Refreshed compatible Rust dependencies in `Cargo.lock`. Direct crates were already current. Notable transitive updates include `serde_json` 1.0.156, `sha2` 0.11.3, `cc` 1.13.0, and `nix` 0.32.0.
 - Updated Gradle from 9.9.2 to 9.9.3. The Android Gradle Plugin stays at 9.5.3 and the Kotlin compiler stays at 2.4.21.
 - Updated `kotlinx-coroutines-core` from 1.10.2 to 1.11.0 and `androidx.biometric` from 1.1.0 to 1.4.0. The standalone Android library and consumer fixture now compile against SDK 36.1, which Biometric 1.4.0 requires. `BiometricPrompt` call sites are unchanged.
